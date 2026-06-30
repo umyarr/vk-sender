@@ -1,0 +1,15 @@
+# токен — никогда не коммитить
+.env
+
+# личные данные получателей и результаты
+recipients.xlsx
+admins.xlsx
+groups_prepared.xlsx
+send_log.csv
+
+# прочие xlsx от смежных скриптов
+vk_posts_all.xlsx
+
+# Python
+__pycache__/
+*.pyc
