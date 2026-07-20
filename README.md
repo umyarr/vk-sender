@@ -1,246 +1,40 @@
+[English](README.md) · [Русский](translations/ru/README.md) · [中文](translations/zh/README.md)
+
 # VK Sender
 
-Скрипты для сбора администраторов VK-групп и аккуратной рассылки им личных сообщений.
+A practical VK outreach toolkit for collecting public community contacts and preparing reviewed, personalized messages.
 
----
+## Workflow
 
-## Что здесь есть
+1. `collect_admins.py` gathers available community contacts into an Excel file.
+2. The operator reviews and selects recipients.
+3. `message.txt` defines a reusable template with `{name}`, `{region}`, `{user_id}`, and `{vk_url}` placeholders.
+4. `send.py --dry-run` previews every message without sending.
+5. `send.py --send` requires explicit confirmation and records deliveries to prevent duplicates.
 
-| Файл | Для чего |
-|---|---|
-| `collect_admins.py` | Собирает контакты из VK-групп → сохраняет в `admins.xlsx` |
-| `send.py` | Отправляет сообщения из `recipients.xlsx` |
-| `message.txt` | Текст сообщения (можно с подстановками имени, региона) |
-| `recipients.xlsx` | Список получателей с флагом «пропустить» |
-| `groups_prepared.xlsx` | Список групп для `collect_admins.py` |
+## Safeguards
 
----
+- Dry-run is the recommended default
+- Explicit confirmation before sending
+- Duplicate-delivery protection through a local send log
+- Per-recipient skip controls
+- API pacing and readable error handling
 
-## Установка
+Use the toolkit only for legitimate, consent-aware communication and in accordance with VK rules and applicable law.
 
-### На Windows
-
-1. Установи [Python 3.10+](https://python.org/downloads) — при установке отметь галочку **Add Python to PATH**
-2. Открой командную строку (`Win+R` → `cmd`) и перейди в папку проекта:
-   ```
-   cd C:\путь\до\папки\vk-sender
-   ```
-3. Установи зависимости:
-   ```
-   pip install -r requirements.txt
-   ```
-
-### На Android (Termux)
-
-1. Установи [Termux из F-Droid](https://f-droid.org/packages/com.termux/) (не из Play Store — там устаревшая версия)
-2. Открой Termux и установи Python:
-   ```
-   pkg update && pkg install python git
-   ```
-3. Скопируй файлы проекта на телефон (например, через USB или Telegram — в любую папку в Termux)
-4. Перейди в папку проекта:
-   ```
-   cd /storage/emulated/0/Download/vk-sender
-   ```
-   или куда скопировал. Дай доступ к хранилищу, если Termux спросит:
-   ```
-   termux-setup-storage
-   ```
-5. Установи зависимости:
-   ```
-   pip install -r requirements.txt
-   ```
-
----
-
-## Получить токен VK
-
-Токен нужен, чтобы скрипт мог отправлять сообщения от твоего имени.
-
-### Шаг 1 — создать приложение
-
-1. Зайди на [vk.com/editapp?act=create](https://vk.com/editapp?act=create)
-2. Введи любое название, например `sender`
-3. Выбери тип **Standalone-приложение**
-4. Нажми «Подключить приложение»
-5. Перейди в **Настройки** приложения и скопируй **ID приложения** (число, например `12345678`)
-
-### Шаг 2 — получить токен
-
-Открой браузер и перейди по этой ссылке, заменив `APP_ID` на свой ID приложения:
-
-```
-https://oauth.vk.com/authorize?client_id=APP_ID&display=page&redirect_uri=https://oauth.vk.com/blank.html&scope=messages&response_type=token&v=5.199
-```
-
-Например, если твой ID `12345678`:
-```
-https://oauth.vk.com/authorize?client_id=12345678&display=page&redirect_uri=https://oauth.vk.com/blank.html&scope=messages&response_type=token&v=5.199
-```
-
-После нажатия «Разрешить» браузер перекинет на пустую страницу. Посмотри на адресную строку — там будет длинный URL вида:
-
-```
-https://oauth.vk.com/blank.html#access_token=vk1.a.ВОТ_ТВОЙ_ТОКЕН&expires_in=...
-```
-
-Скопируй всё что идёт после `access_token=` и до `&` — это и есть токен. Начинается с `vk1.a.`
-
-### Шаг 3 — сохранить токен
-
-Создай файл `.env` рядом со скриптом. На Windows — любым блокнотом, в Termux:
-```
-nano .env
-```
-
-Содержимое файла:
-```
-VK_TOKEN=vk1.a.ВАШ_ТОКЕН_ЗДЕСЬ
-```
-
-В Termux сохрани: `Ctrl+O` → `Enter`, выйди: `Ctrl+X`.
-
-> **Важно:** никому не давай токен, не отправляй в чат, не коммить в git — он даёт полный доступ к отправке сообщений от твоего аккаунта.
-
----
-
-## Шаг 1 — собрать получателей из VK-групп
-
-Если у тебя уже есть `recipients.xlsx` с нужными людьми — пропусти этот шаг.
-
-Подготовь `groups_prepared.xlsx` со столбцами:
-
-| region | group_name | screen_name | owner_id |
-|---|---|---|---|
-| Пензенская область | Твой Ход Пенза | tvoykhod_penza | 123456789 |
-
-`screen_name` — это последняя часть ссылки группы: `vk.com/tvoykhod_penza`
-
-Запусти сборщик:
-```
-python collect_admins.py
-```
-
-Появится файл `admins.xlsx` с контактами. Скопируй нужных людей в `recipients.xlsx`.
-
----
-
-## Шаг 2 — заполнить список получателей
-
-Открой `recipients.xlsx`. Там пять столбцов:
-
-| skip | region | name | user_id | vk_url |
-|---|---|---|---|---|
-| | Пензенская область | Иван | 123456 | https://vk.com/id123456 |
-| x | Московская область | Петр | 789012 | https://vk.com/id789012 |
-
-- **skip** — если в ячейке что-то написано (хоть `x`, хоть `+`, хоть `нет`) — человек будет пропущен. Если ячейка **пустая** — сообщение уйдёт.
-- **user_id** — только цифры, это числовой ID ВКонтакте (не никнейм)
-- **vk_url** — для удобства, скрипт его не использует
-
-На Termux редактировать Excel неудобно — проще добавить людей через интерактивное меню (пункт 4 «Добавить получателя»), или перенести заполненный файл с компьютера.
-
----
-
-## Шаг 3 — написать сообщение
-
-Открой `message.txt` и напиши текст. На Termux:
-```
-nano message.txt
-```
-Сохрани: `Ctrl+O` → `Enter`. Выйди: `Ctrl+X`.
-
-### Подстановки
-
-В текст можно вставить данные получателя — скрипт подставит нужное значение для каждого человека перед отправкой:
-
-| Команда | Что подставится | Пример значения |
-|---|---|---|
-| `{name}` | Имя из таблицы | `Иван` |
-| `{region}` | Регион из таблицы | `Пензенская область` |
-| `{user_id}` | Числовой VK ID | `123456` |
-| `{vk_url}` | Ссылка на профиль | `https://vk.com/id123456` |
-
-Если подстановка написана с опечаткой или такого поля нет — скрипт оставит её как есть, не упадёт.
-
-### Пример message.txt
-
-```
-Привет, {name}!
-
-Это команда «Твой Ход», ты у нас региональный координатор в регионе {region}.
-
-Хотели уточнить пару вопросов по отчётности за июнь — когда удобно созвониться?
-```
-
-При отправке Ивану из Пензы это станет:
-
-```
-Привет, Иван!
-
-Это команда «Твой Ход», ты у нас региональный координатор в регионе Пензенская область.
-
-Хотели уточнить пару вопросов по отчётности за июнь — когда удобно созвониться?
-```
-
----
-
-## Шаг 4 — запустить
-
-### Интерактивное меню (рекомендую для начала)
-
-```
-python send.py
-```
-
-Откроется меню:
-```
-╔══════════════════════════════╗
-║        VK Sender             ║
-╠══════════════════════════════╣
-║  1. Показать сообщение       ║
-║  2. Редактировать сообщение  ║
-║  3. Показать получателей     ║
-║  4. Добавить получателя      ║
-║  5. Вкл/выкл получателя      ║
-║  6. Dry-run активным         ║
-║  7. Отправить активным       ║
-║  0. Выход                    ║
-╚══════════════════════════════╝
-```
-
-**Обязательно сначала запусти пункт 6 (Dry-run)** — он покажет кому и что уйдёт, без реальной отправки.
-
-### Командная строка
+## Setup
 
 ```bash
-# Проверить без отправки (показывает предпросмотр)
+pip install -r requirements.txt
+cp .env.example .env
 python send.py --dry-run
-
-# Отправить (попросит написать ДА для подтверждения)
-python send.py --send
 ```
 
----
+Set `VK_TOKEN` in `.env`. Never commit or share the token.
 
-## Защита от двойной отправки
+## Files
 
-После каждой отправки скрипт пишет в `send_log.csv`. Если ты запустишь ещё раз — людям, которые уже получили **точно такой же текст**, сообщение не уйдёт повторно.
-
-Если хочешь отправить снова (например, текст изменился — это не нужно, всё автоматически. Если хочешь принудительно):
-```
-python send.py --send --no-skip-sent
-```
-
----
-
-## Частые ошибки VK
-
-| Код | Что значит | Что делать |
-|---|---|---|
-| 5 | Неверный или просроченный токен | Проверь `.env`, получи новый токен |
-| 6 | Слишком много запросов | Подожди минуту, скрипт сам делает паузы |
-| 7 | Недостаточно прав токена | При создании приложения разреши `messages` |
-| 901 | Пользователь запретил сообщения от приложений | Ничего не сделать, пропускаем |
-| 902 | Нельзя отправить этому пользователю | Нет взаимной подписки или настройки приватности |
-| 914 | Слишком длинное сообщение | Сократи текст в `message.txt` |
+- `collect_admins.py` — contact collection
+- `send.py` — preview and delivery workflow
+- `message.txt` — message template
+- Excel files — operator-managed source and recipient data, excluded from Git where appropriate
